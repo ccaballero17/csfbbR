@@ -580,7 +580,7 @@ geo_summary <- function(data, y, group = "Region", conf = 0.95) {
       Upper = 10^(m + tcrit * sem),
       .groups = "drop"
     ) |>
-    select(-m, -se, -tcrit)
+    select(-m, -sem, -tcrit)
 }
 
 # ---- add_fold() --------------------------------------------------------------
