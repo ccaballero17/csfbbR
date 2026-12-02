@@ -1,0 +1,24 @@
+Package: csfbbR
+Title: CSF-Brain Barrier Analysis
+Version: 0.0.0.9000
+Authors@R: person("Claire", "Caballero", , "clairecaballero@my.unthealth.edu",
+	role = c("aut", "cre"))
+Description: Includes functions for the analysis and plotting of data generated from experiments related to the CSF-brain barrier project from the Yang laboratory at UNT Health Fort Worth.
+License: usethis::use_mit_license("Claire Caballero")
+Config/roxygen2/version: 8.1.1
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+Imports: 
+    afex,
+    dplyr,
+    emmeans,
+    ggplot2,
+    ggpubr,
+    graphics,
+    purrr,
+    rlang,
+    rstatix,
+    stats,
+    stringr,
+    tibble,
+    tidyr
