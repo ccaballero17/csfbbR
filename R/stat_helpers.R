@@ -133,8 +133,8 @@ rm_anova_posthoc <- function(data,
     nest() |>
     mutate(
       Test   = map(data, \(d) aov_ez(id = id, dv = "Value",
-                                     data = d, within = within),
-                                     include_aov = emmeans_model == "univariate"),
+                                     data = d, within = within,
+                                     include_aov = emmeans_model == "univariate")),
       ANOVA  = map(Test, \(f) as.data.frame(nice(f, es = es))),
       # GG epsilon only exists with 3+ levels; NA otherwise
       GG_Eps = map_dbl(Test, \(f) tryCatch(
