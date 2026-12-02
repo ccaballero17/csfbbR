@@ -65,12 +65,12 @@ paired_qq <- function(data, y, group = "Side", id = "Animal") {
     mutate(Diff = .data[[lv[1]]] - .data[[lv[2]]]) |>
     ggqqplot("Diff", title = paste0(y, ": ", lv[1], " \u2212 ", lv[2]))
 }
-# ---- rm_anova_tukey() --------------------------------------------------------
-#'Repeated-measures ANOVA with Tukey post-hoc tests and Cohen's d
+# ---- rm_anova_posthoc() --------------------------------------------------------
+#'Repeated-measures ANOVA with Tukey or Dunnett's post-hoc tests and Cohen's d
 #'
 #'Runs a one-way RM ANOVA (Greenhouse-Geisser corrected)
-#'for each measure, followed by Tukey-adjusted pairwise comparisons and
-#'paired Cohen's d. Returns all calculations in one table.
+#'for each measure, followed by Tukey or Dunnett's-adjusted pairwise comparisons
+#'and paired Cohen's d. Returns all calculations in one table.
 #'
 #'@param data WIDE data frame: one row per animal per level of `within`,
 #'  with one column per measure (e.g., AUC, Peak).
@@ -80,28 +80,42 @@ paired_qq <- function(data, y, group = "Side", id = "Animal") {
 #'@param within The repeated factor. Default 'Region'.
 #'@param es ANOVA effect size: 'ges' (generalized eta squared, default)
 #'  or 'pes' (partial eta squared).
+#'@param posthoc Choice between Tukey's or Dunnett's post-hoc analysis.
+#'@param ref Identifies the reference for Dunnett's post-hoc analysis.
+#'@param emmeans_model 'univariate' (pooled error, default) or
+#'  'multivariate' (separate error per contrast).
 #'@param cutpoints Edges of significance intervals for Tukey p-values.
 #'  Default c(0, 0.001, 0.01, 0.05, 0.08, 1).
 #'@param symbols Labels for each significance interval.
 #'  Default c("***", "**", "*", "nearing", "ns").
 #'
-#'@return A table with one row per Tukey comparison per measure:
-#'    ANOVA results (columns starting 'ANOVA_') GG_Eps, Tukey results
-#'    (columns starting 'Tukey_'), Tukey_d (Cohen's d), Tukey_d_size, and
-#'    Tukey_Sig.
+#'@return A table with one row per post-hoc comparison per measure:
+#'    ANOVA results (columns starting 'ANOVA_') GG_Eps, post-hoc results
+#'    (columns starting 'Posthoc_'), Posthoc_d (Cohen's d), Posthoc_d_size, and
+#'    Posthoc_Sig.
 #'
 #'@examples
-#'rm_anova_tukey(A594_metrics)
-#'rm_anova_tukey(A594_metrics, measures = c('AUC', 'Peak'))
-#'rm_anova_tukey(FITC_metrics, id = "Rat", within = "Timepoint", es = "pes")
+#'rm_anova_posthoc(A594_metrics)
+#'rm_anova_posthoc(A594_metrics, measures = c('AUC', 'Peak'))
+#'rm_anova_posthoc(A594_metrics, posthoc = "dunnett",
+#'  ref = "CC", emmeans_model = "univariate")
 #'@export
-rm_anova_tukey <- function(data,
-                           measures  = NULL,
-                           id        = "Animal",
-                           within    = "Region",
-                           es        = "ges",
-                           cutpoints = c(0, 0.001, 0.01, 0.05, 0.08, 1),
-                           symbols   = c("***", "**", "*", "nearing", "ns")) {
+rm_anova_posthoc <- function(data,
+                           measures      = NULL,
+                           id            = "Animal",
+                           within        = "Region",
+                           es            = "ges",
+                           posthoc       = c("tukey", "dunnett"),
+                           ref           = NULL,
+                           emmeans_model = c("univariate", "multivariate"),
+                           cutpoints     = c(0, 0.001, 0.01, 0.05, 0.08, 1),
+                           symbols       = c("***", "**", "*", "nearing", "ns")) {
+
+  posthoc       <- match.arg(posthoc)
+  emmeans_model <- match.arg(emmeans_model)
+  if (posthoc == "dunnett" && is.null(ref)) {
+    stop("Dunnett needs a reference level, e.g. ref = 'CC'.")
+  }
 
   # Default: every numeric column except the id and within columns
   if (is.null(measures)) {
@@ -125,23 +139,40 @@ rm_anova_tukey <- function(data,
       GG_Eps = map_dbl(Test, \(f) tryCatch(
         summary(f)$pval.adjustments[1, "GG eps"],
         error = \(e) NA_real_)),
-      Tukey  = map2(Test, data, \(f, d) {
-        tukey <- as_tibble(summary(
-          emmeans(f, reformulate(within, response = "pairwise"),
-                  adjust = "tukey")$contrasts,
-          infer = TRUE))
+      Posthoc  = map2(Test, data, \(f, d) {
+        em <- emmeans(f, specs = within, model = emmeans_model)
+
+        ph <- if (posthoc == "dunnett") {
+          ref_i <- match(ref, levels(factor(d[[within]])))
+          if (is.na(ref_i)) stop("ref = '", ref, "' isn't a level of ", within, ".")
+          contrast(em, method = "trt.vs.ctrl", ref = ref_i, adjust = "dunnettx")
+        } else {
+          pairs(em, adjust = "tukey")
+        }
+
+        ph <- as_tibble(summary(ph, infer = TRUE)) |>
+          mutate(contrast = str_remove_all(as.character(contrast), "[()]"),
+                 Method   = posthoc,
+                 Model    = emmeans_model)
+
+        # Cohen's d in both directions, so Dunnett's "CP - CC" labels match
         eff <- d |>
           arrange(.data[[id]]) |>
-          cohens_d(reformulate(within, response = "Value"), paired = TRUE) |>
-          transmute(contrast = paste(group1, "-", group2),
-                    d = effsize, d_size = magnitude)
-        left_join(tukey, eff, by = "contrast")
+          cohens_d(reformulate(within, response = "Value"), paired = TRUE)
+        eff <- bind_rows(
+          transmute(eff, contrast = paste(group1, "-", group2),
+                    d = effsize,  d_size = magnitude),
+          transmute(eff, contrast = paste(group2, "-", group1),
+                    d = -effsize, d_size = magnitude)
+        )
+
+        left_join(ph, eff, by = "contrast")
       })
     ) |>
-    select(Measure, ANOVA, GG_Eps, Tukey) |>
+    select(Measure, ANOVA, GG_Eps, Posthoc) |>
     unnest(ANOVA, names_sep = "_") |>
-    unnest(Tukey, names_sep = "_") |>
-    add_significance(p.col = "Tukey_p.value", output.col = "Tukey_Sig",
+    unnest(Posthoc, names_sep = "_") |>
+    add_significance(p.col = "Posthoc_p.value", output.col = "Posthoc_Sig",
                      cutpoints = cutpoints, symbols = symbols) |>
     ungroup()
 }
@@ -185,26 +216,26 @@ rm_qq <- function(data, measures = NULL, id = "Animal", within = "Region") {
     theme_claire()
 }
 
-# ---- tukey_brackets() --------------------------------------------------------
-#' Converts a Tukey table into bracket positions for bar plots.
+# ---- posthoc_brackets() --------------------------------------------------------
+#' Converts a post-hoc table into bracket positions for bar plots.
 #'
-#' @param tukey_tbl Tukey contrasts table
-#'  (needs `Tukey_contrast` and `Tukey_p.value` columns)
+#' @param posthoc_tbl Post-hoc contrasts table
+#'  (needs `Posthoc_contrast` and `Posthoc_p.value` columns)
 #' @param data The data frame that was plotted.
 #' @param y Column name of the plotted value, as a string.
 #' @param x Column on the x-axis, as a string.
 #'  Default is `Region`.
 #' @param measure_col Name of column holding measurement names.
 #'  Default `Measure` only examines Measure column.
-#' @param comparisons List of Tukey comparisons to keep, e.g.
+#' @param comparisons List of post-hoc comparisons to keep, e.g.
 #'  list(c('CC', 'SpN'), c('CC', 'CP'))
 #'  Default NULL keeps all comparisons.
-#' @param p_max Keeps all Tukey comparisons less than the given value.
+#' @param p_max Keeps all post-hoc comparisons less than the given value.
 #'  Default NULL keeps all comparisons.
 #' @param y_start Determines where the brackets should go.
 #' @param step Space between stacked brackets, as a fraction of the data range.
 #' @export
-tukey_brackets <- function(tukey_tbl,
+posthoc_brackets <- function(posthoc_tbl,
                            data,
                            y,
                            x = 'Region',
@@ -216,7 +247,7 @@ tukey_brackets <- function(tukey_tbl,
 
   #Keep only the measurement being plotted.
   if (!is.null(measure_col)) {
-    tukey_tbl <- tukey_tbl[tukey_tbl[[measure_col]] == y, ]
+    posthoc_tbl <- posthoc_tbl[posthoc_tbl[[measure_col]] == y, ]
   }
 
   #Axis info for bracket heights.
@@ -224,16 +255,16 @@ tukey_brackets <- function(tukey_tbl,
   y_range <- diff(range(data[[y]], na.rm = TRUE))
 
   #Split contrasts and make labels.
-  out <- tukey_tbl |>
+  out <- posthoc_tbl |>
     as_tibble() |>
-    separate_wider_delim(Tukey_contrast, delim = ' - ',
+    separate_wider_delim(Posthoc_contrast, delim = ' - ',
                         names = c('group1', 'group2')) |>
     mutate(
       across(c(group1, group2), \(g) str_remove_all(str_trim(g), "^\\(|\\)$")),
-      p_label = if (is.numeric(`Tukey_p.value`)) {
-        ifelse(`Tukey_p.value` < 0.001, "<0.001", sprintf("%.3f", `Tukey_p.value`))
+      p_label = if (is.numeric(`Posthoc_p.value`)) {
+        ifelse(`Posthoc_p.value` < 0.001, "<0.001", sprintf("%.3f", `Posthoc_p.value`))
       } else {
-        `Tukey_p.value`
+        `Posthoc_p.value`
       })
 
   #Pick comparisons.
@@ -246,7 +277,7 @@ tukey_brackets <- function(tukey_tbl,
 
   #Significance filter.
   if (!is.null(p_max)) {
-    out <- out[out$`Tukey_p.value` < p_max, ]
+    out <- out[out$`Posthoc_p.value` < p_max, ]
   }
 
   if (nrow(out) == 0) {

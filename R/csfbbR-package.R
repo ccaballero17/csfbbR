@@ -13,7 +13,7 @@
 #' @importFrom rstatix t_test cohens_d add_significance add_xy_position p_format
 #' @importFrom ggpubr ggqqplot stat_pvalue_manual
 #' @importFrom afex aov_ez nice
-#' @importFrom emmeans emmeans
+#' @importFrom emmeans emmeans contrast
 #' @importFrom rlang .data
 #' @importFrom stats reformulate residuals sd
 #' @importFrom graphics pairs

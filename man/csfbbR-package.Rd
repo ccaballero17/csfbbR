@@ -9,4 +9,21 @@ Includes functions for the analysis and plotting of data generated from experime
 
 Includes functions for the analysis and plotting of data generated from experiments related to the CSF-brain barrier project from the Yang laboratory at UNT Health Fort Worth.
 }
+\seealso{
+Useful links:
+\itemize{
+  \item \url{https://github.com/ccaballero17/csfbbR}
+  \item Report bugs at \url{https://github.com/ccaballero17/csfbbR/issues}
+}
+
+}
+\author{
+\strong{Maintainer}: Claire Caballero \email{clairecaballero@my.unthealth.edu}
+
+Authors:
+\itemize{
+  \item Claire Caballero \email{clairecaballero@my.unthealth.edu}
+}
+
+}
 \keyword{internal}
