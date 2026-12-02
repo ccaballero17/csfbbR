@@ -255,3 +255,68 @@ grouped_bar_plot <- function(data, y, y_label,
 
   p
 }
+
+# ---- geo_plot() --------------------------------------------------------------
+#' Individual values with geometric mean and 95% CI on a log axis
+#'
+#' @param data Data frame, one row per animal per group, with RAW values.
+#' @param y Column to plot (raw, positive values), as text.
+#' @param x Grouping column on the x-axis. Default 'Region'.
+#' @param y_label Y-axis title. Default is the column name.
+#' @param brackets Optional bracket table from posthoc_brackets().
+#' @param bracket_y Optional bracket heights in raw units, lowest first,
+#'   e.g. c(3.4, 3.9). Overrides the heights in `brackets`.
+#' @param breaks,limits Y-axis breaks and limits, in raw units.
+#' @param ref_line Height of the dashed reference line. NULL for none. Default 1.
+#' @param lines Connect each animal's values? Default FALSE.
+#' @param id Animal column, used when lines = TRUE. Default 'Animal'.
+#' @param colors Named vector of colors. Default uses pick_colors().
+#' @param tip_length Length of bracket tips. Default 0.05.
+#' @examples
+#' geo_plot(A594_metrics, 'MeanInt_Tissue_Frac',
+#'          y_label = 'Tissue/Barrier Intensity Ratio',
+#'          breaks = c(0.5, 0.75, 1, 1.5, 2, 3), limits = c(0.45, 4))
+#' @export
+geo_plot <- function(data, y, x = "Region", y_label = y,
+                     brackets = NULL, bracket_y = NULL,
+                     breaks = waiver(), limits = NULL,
+                     ref_line = 1, lines = FALSE, id = "Animal",
+                     colors = NULL, tip_length = 0.05) {
+
+  gm <- geo_summary(data, y, group = x)
+  if (is.null(colors)) colors <- pick_colors(data[[x]])
+
+  p <- ggplot(data, aes(x = .data[[x]], y = .data[[y]]))
+
+  if (!is.null(ref_line)) {
+    p <- p + geom_hline(yintercept = ref_line, linetype = "dashed",
+                        colour = "grey60")
+  }
+  if (lines) {
+    p <- p + geom_line(aes(group = .data[[id]]), colour = "grey85")
+  }
+
+  p <- p +
+    geom_point(aes(colour = .data[[x]]), size = 2) +
+    geom_errorbar(data = gm,
+                  aes(x = .data[[x]], ymin = .data$Lower, ymax = .data$Upper),
+                  inherit.aes = FALSE, width = 0.15, linewidth = 0.7) +
+    geom_point(data = gm, aes(x = .data[[x]], y = .data$Gmean),
+               inherit.aes = FALSE, shape = 95, size = 12)
+
+  if (!is.null(brackets) && nrow(brackets) > 0) {
+    if (!is.null(bracket_y)) {
+      brackets$y.position <- bracket_y[seq_len(nrow(brackets))]
+    }
+    p <- p + stat_pvalue_manual(brackets, label = "p_label",
+                                tip.length = tip_length)
+  }
+
+  p +
+    scale_colour_manual(values = colors) +
+    scale_y_log10(breaks = breaks, limits = limits) +
+    guides(y = guide_axis(cap = "upper")) +
+    labs(x = NULL, y = y_label) +
+    theme_claire() +
+    theme(legend.position = "none")
+}

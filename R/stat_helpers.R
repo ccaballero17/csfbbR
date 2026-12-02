@@ -546,3 +546,59 @@ anova2_brackets <- function(posthoc_tbl, data, y,
   out |>
     mutate(y.position = y_top + y_range * step * level)
 }
+
+# ---- geo_summary --------------------------------------------------------------
+#' Geometric mean and 95% CI by group
+#'
+#' Log10-transforms a positive column, averages within each group, and
+#' back-transforms the mean and its t-based confidence interval.
+#'
+#' @param data Data frame with one row per animal per group.
+#' @param y Column with the raw (untransformed, positive) values, as text.
+#' @param group Grouping column. Default 'Region'.
+#' @param conf Confidence level. Default 0.95.
+#' @return One row per group: n, Gmean, Lower, Upper.
+#' @examples
+#' geo_summary(A594_metrics, 'MeanInt_Tissue_Frac')
+#' @export
+geo_summary <- function(data, y, group = "Region", conf = 0.95) {
+  if (any(data[[y]] <= 0, na.rm = TRUE)) {
+    stop("`", y, "` has zero or negative values;
+         geometric means need positive values.")
+  }
+
+  data |>
+    ungroup() |>
+    group_by(.data[[group]]) |>
+    summarise(
+      n     = sum(!is.na(.data[[y]])),
+      m     = mean(log10(.data[[y]]), na.rm = TRUE),
+      sem    = sd(log10(.data[[y]]), na.rm = TRUE) / sqrt(n),
+      tcrit = qt(1 - (1 - conf) / 2, n - 1),
+      Gmean = 10^m,
+      Lower = 10^(m - tcrit * sem),
+      Upper = 10^(m + tcrit * sem),
+      .groups = "drop"
+    ) |>
+    select(-m, -se, -tcrit)
+}
+
+# ---- add_fold() --------------------------------------------------------------
+#' Back-transform log10 post-hoc estimates to fold-changes
+#'
+#' Use only for measures analyzed on the log10 scale.
+#'
+#' @param stats_tbl Output of rm_anova_posthoc(),
+#'    usually filtered to one Measure.
+#' @return The table with Fold, Fold_Lower, and Fold_Upper added.
+#' @examples
+#' A594_stats |>
+#'   dplyr::filter(Measure == 'logMeanInt_Tissue_Frac') |>
+#'   add_fold()
+#' @export
+add_fold <- function(stats_tbl) {
+  stats_tbl |>
+    mutate(Fold       = 10^.data$Posthoc_estimate,
+           Fold_Lower = 10^.data$Posthoc_lower.CL,
+           Fold_Upper = 10^.data$Posthoc_upper.CL)
+}
