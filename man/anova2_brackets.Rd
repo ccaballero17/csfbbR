@@ -9,7 +9,7 @@ anova2_brackets(
   data,
   y,
   x = "Distance",
-  fill = "Side",
+  fill = "Region",
   measure_col = "Measure",
   compare = NULL,
   comparisons = NULL,
@@ -28,15 +28,15 @@ anova2_brackets(
 
 \item{x}{Factor on the x-axis. Default 'Distance'.}
 
-\item{fill}{Factor shown as side-by-side bars. Default 'Side'.}
+\item{fill}{Factor shown as side-by-side bars. Default 'Region'.}
 
 \item{measure_col}{Column holding measure names. Default 'Measure'.}
 
-\item{compare}{Which comparisons to show: 'Side', 'Distance', or both.
+\item{compare}{Which comparisons to show: 'Region', 'Distance', or both.
 Default NULL shows both.}
 
-\item{comparisons}{List of pairs to keep, e.g. list(c('0-125', '125-250')).
-Default NULL keeps all.}
+\item{comparisons}{List of pairs to keep, e.g. list(c('CC', 'CP')) or
+list(c('0-25', '25-50')). Default NULL keeps all.}
 
 \item{p_max}{Keep comparisons with p below this value. Default NULL keeps all.}
 

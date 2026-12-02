@@ -8,8 +8,11 @@ rm_anova2(
   data,
   measures = NULL,
   id = "Animal",
-  within = c("Side", "Distance"),
+  within = c("Region", "Distance"),
   es = "ges",
+  posthoc = list(),
+  ref = list(),
+  emmeans_model = c("univariate", "multivariate"),
   adjust_2 = "holm",
   cutpoints = c(0, 0.001, 0.01, 0.05, 0.08, 1),
   symbols = c("***", "**", "*", "nearing", "ns")
@@ -23,15 +26,25 @@ rm_anova2(
 
 \item{id}{Column identifying each animal. Default 'Animal'.}
 
-\item{within}{The two repeated factors. Default c('Side', 'Distance').}
+\item{within}{The two repeated factors. Default c('Region', 'Distance').}
 
 \item{es}{ANOVA effect size: 'ges' (default) or 'pes'.}
 
+\item{posthoc}{List of available post-hoc analyses. Includes "dunnett"
+(default), "tukey", or "consec" (adjacent levels, Holms-adjusted),
+e.g. list(Region = 'dunnett', Distance = 'consec')}
+
+\item{ref}{List giving the Dunnett reference level for the factors that use it.}
+
+\item{emmeans_model}{"univariate" (pooled error, default) or
+"multivariate" (separate error per contrast)}
+
 \item{adjust_2}{Correction for factors with only 2 levels (one comparison
 per level of the other factor), applied across those comparisons.
-Default 'holm'. Factors with 3+ levels are always Tukey-adjusted.}
+Default 'holm'.}
 
-\item{cutpoints, symbols}{Significance intervals and labels, as in rm_anova_tukey().}
+\item{cutpoints, symbols}{Significance intervals and labels, as in
+rm_anova_posthoc().}
 }
 \value{
 A list: \code{anova} (one row per effect per measure, with GG_Eps) and
@@ -43,7 +56,7 @@ then compares the levels of each factor within each level of the other,
 with mean differences, 95\% CIs, and paired Cohen's d.
 }
 \examples{
-bin_stats <- rm_anova2(bin_metrics)
-bin_stats$anova
-bin_stats$posthoc
+rm_anova2(A594_metrics,
+          posthoc = list(Region = 'dunnett', Distance = 'consec'),
+          ref    = list(Region = 'CC'))
 }

@@ -312,29 +312,41 @@ posthoc_brackets <- function(posthoc_tbl,
 #'   `within` factors, and one column per measure (e.g., AUC, Peak).
 #' @param measures Columns to analyze, as text. NULL analyzes every numeric column.
 #' @param id Column identifying each animal. Default 'Animal'.
-#' @param within The two repeated factors. Default c('Side', 'Distance').
+#' @param within The two repeated factors. Default c('Region', 'Distance').
 #' @param es ANOVA effect size: 'ges' (default) or 'pes'.
+#' @param posthoc List of available post-hoc analyses. Includes "dunnett"
+#'    (default), "tukey", or "consec" (adjacent levels, Holms-adjusted),
+#'    e.g. list(Region = 'dunnett', Distance = 'consec')
+#' @param ref List giving the Dunnett reference level for the factors that use it.
+#' @param emmeans_model "univariate" (pooled error, default) or
+#'    "multivariate" (separate error per contrast)
 #' @param adjust_2 Correction for factors with only 2 levels (one comparison
 #'   per level of the other factor), applied across those comparisons.
-#'   Default 'holm'. Factors with 3+ levels are always Tukey-adjusted.
-#' @param cutpoints,symbols Significance intervals and labels, as in rm_anova_tukey().
+#'   Default 'holm'.
+#' @param cutpoints,symbols Significance intervals and labels, as in
+#'   rm_anova_posthoc().
 #' @return A list: `anova` (one row per effect per measure, with GG_Eps) and
 #'   `posthoc` (one row per comparison per measure).
 #' @examples
-#' bin_stats <- rm_anova2(bin_metrics)
-#' bin_stats$anova
-#' bin_stats$posthoc
+#' rm_anova2(A594_metrics,
+#'           posthoc = list(Region = 'dunnett', Distance = 'consec'),
+#'           ref    = list(Region = 'CC'))
 #' @export
 rm_anova2 <- function(data,
-                      measures  = NULL,
-                      id        = "Animal",
-                      within    = c("Side", "Distance"),
-                      es        = "ges",
-                      adjust_2  = "holm",
-                      cutpoints = c(0, 0.001, 0.01, 0.05, 0.08, 1),
-                      symbols   = c("***", "**", "*", "nearing", "ns")) {
+                      measures      = NULL,
+                      id            = "Animal",
+                      within        = c("Region", "Distance"),
+                      es            = "ges",
+                      posthoc       = list(),
+                      ref           = list(),
+                      emmeans_model = c("univariate", "multivariate"),
+                      adjust_2      = "holm",
+                      cutpoints     = c(0, 0.001, 0.01, 0.05, 0.08, 1),
+                      symbols       = c("***", "**", "*", "nearing", "ns")) {
 
   if (length(within) != 2) stop("`within` needs exactly two factors.")
+
+  emmeans_model <- match.arg(emmeans_model)
 
   if (is.null(measures)) {
     measures <- data |>
@@ -345,13 +357,26 @@ rm_anova2 <- function(data,
 
   # Compare the levels of `spec` within each level of `by`
   simple_effects <- function(fit, d, spec, by) {
-    n_lv <- n_distinct(d[[spec]])
-    pr   <- pairs(emmeans(fit, specs = spec, by = by))
+    n_lv   <- n_distinct(d[[spec]])
+    method <- if (is.null(posthoc[[spec]])) "tukey" else posthoc[[spec]]
+    em     <- emmeans(fit, specs = spec, by = by, model = emmeans_model)
 
-    res <- if (n_lv > 2) {
-      summary(pr, adjust = "tukey", infer = TRUE)
+    if (n_lv == 2) {
+      res <- summary(pairs(em), by = NULL, adjust = adjust_2, infer = TRUE)
+      adj <- adjust_2
+    } else if (method == "dunnett") {
+      ref_i <- match(ref[[spec]], levels(factor(d[[spec]])))
+      if (is.na(ref_i)) stop("Dunnett needs ref = list(", spec, " = '...').")
+      res <- summary(contrast(em, method = "trt.vs.ctrl", ref = ref_i),
+                     adjust = "dunnettx", infer = TRUE)
+      adj <- "dunnett"
+    } else if (method == "consec") {
+      res <- summary(contrast(em, method = "consec"),
+                     adjust = "holm", infer = TRUE)
+      adj <- "consec (holm)"
     } else {
-      summary(pr, by = NULL, adjust = adjust_2, infer = TRUE)
+      res <- summary(pairs(em), adjust = "tukey", infer = TRUE)
+      adj <- "tukey"
     }
 
     res <- as_tibble(res) |>
@@ -360,21 +385,26 @@ rm_anova2 <- function(data,
              Within   = by,
              At       = as.character(At),
              contrast = gsub("[()]", "", contrast),
-             Adjust   = if (n_lv > 2) "tukey" else adjust_2)
+             Adjust   = adj,
+             Model    = emmeans_model)
 
+    # Cohen's d in both directions (Dunnett and consec flip the order)
     eff <- d |>
       group_by(across(all_of(by))) |>
       arrange(.data[[id]], .by_group = TRUE) |>
       cohens_d(reformulate(spec, response = "Value"), paired = TRUE) |>
-      ungroup() |>
-      transmute(At       = as.character(.data[[by]]),
+      ungroup()
+    eff <- bind_rows(
+      transmute(eff, At = as.character(.data[[by]]),
                 contrast = paste(group1, "-", group2),
-                d        = effsize,
-                d_size   = magnitude)
+                d = effsize,  d_size = magnitude),
+      transmute(eff, At = as.character(.data[[by]]),
+                contrast = paste(group2, "-", group1),
+                d = -effsize, d_size = magnitude)
+    )
 
     left_join(res, eff, by = c("At", "contrast"))
   }
-
   # Fit one model per measure
   fits <- data |>
     ungroup() |>
@@ -383,7 +413,8 @@ rm_anova2 <- function(data,
     group_by(Measure) |>
     nest() |>
     mutate(Test = map(data, \(d) aov_ez(id = id, dv = "Value",
-                                        data = d, within = within)))
+                                        data = d, within = within,
+                                        include_aov = emmeans_model == "univariate")))
 
   # ANOVA table, with GG epsilon for each effect that has one
   anova_tbl <- fits |>
@@ -423,12 +454,12 @@ rm_anova2 <- function(data,
 #' @param data The data frame that was plotted.
 #' @param y Column name of the plotted value, as text.
 #' @param x Factor on the x-axis. Default 'Distance'.
-#' @param fill Factor shown as side-by-side bars. Default 'Side'.
+#' @param fill Factor shown as side-by-side bars. Default 'Region'.
 #' @param measure_col Column holding measure names. Default 'Measure'.
-#' @param compare Which comparisons to show: 'Side', 'Distance', or both.
+#' @param compare Which comparisons to show: 'Region', 'Distance', or both.
 #'   Default NULL shows both.
-#' @param comparisons List of pairs to keep, e.g. list(c('0-125', '125-250')).
-#'   Default NULL keeps all.
+#' @param comparisons List of pairs to keep, e.g. list(c('CC', 'CP')) or
+#'   list(c('0-25', '25-50')). Default NULL keeps all.
 #' @param p_max Keep comparisons with p below this value. Default NULL keeps all.
 #' @param y_start Height of the lowest bracket. Default: just above the highest point.
 #' @param step Space between bracket rows, as a fraction of the data range.
@@ -436,7 +467,7 @@ rm_anova2 <- function(data,
 #' @export
 anova2_brackets <- function(posthoc_tbl, data, y,
                              x           = "Distance",
-                             fill        = "Side",
+                             fill        = "Region",
                              measure_col = "Measure",
                              compare     = NULL,
                              comparisons = NULL,
