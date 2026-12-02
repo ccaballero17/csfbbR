@@ -15,7 +15,7 @@
 #' @importFrom afex aov_ez nice
 #' @importFrom emmeans emmeans contrast
 #' @importFrom rlang .data
-#' @importFrom stats reformulate residuals sd
+#' @importFrom stats reformulate residuals sd qt
 #' @importFrom graphics pairs
 NULL
 ## usethis namespace: end

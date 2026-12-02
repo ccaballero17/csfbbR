@@ -61,6 +61,7 @@ importFrom(rstatix,
   t_test
 )
 importFrom(stats,
+  qt,
   reformulate,
   residuals,
   sd
