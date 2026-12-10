@@ -103,7 +103,7 @@ bar_plot <- function(data, y, y_label,
                                 bracket.nudge.y = nudge,
                                 family = family,
                                 size = label_size,
-                                label.size = 11 / .pt)
+                                label.size = label_size)
   }
 
   p
