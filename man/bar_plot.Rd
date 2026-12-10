@@ -11,6 +11,10 @@ bar_plot(
   x = "Side",
   id = "Animal",
   test = NULL,
+  point_size = 2.5,
+  label_size = 3.88,
+  bracket_size = 0.3,
+  tip_length = 0.05,
   y_max = NULL,
   y_by = NULL,
   nudge = 0,
@@ -30,6 +34,14 @@ with one column per measure (e.g., AUC, Peak).}
 \item{x, y, id}{Column names}
 
 \item{test}{Output of statistical test (optional; adds the p-value bracket)}
+
+\item{point_size}{Size of data points}
+
+\item{label_size}{Size of p-value labels}
+
+\item{bracket_size}{Width of comparison bracket lines}
+
+\item{tip_length}{Length of comparison brackets}
 
 \item{y_max, y_by}{Top of the y-axis and tick spacing (optional)}
 

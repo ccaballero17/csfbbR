@@ -34,6 +34,10 @@ pick_colors <- function(groups, fixed = group_colors, backup = okabe_ito) {
 #'@param y_label y-axis title
 #'@param x_labels x-axis labels
 #'@param test Output of statistical test (optional; adds the p-value bracket)
+#'@param point_size Size of data points
+#'@param label_size Size of p-value labels
+#'@param bracket_size Width of comparison bracket lines
+#'@param tip_length Length of comparison brackets
 #'@param y_max,y_by Top of the y-axis and tick spacing (optional)
 #'@param nudge How far to raise the p-value bracket, in y-axis units
 #'@param lines Add lines that connect paired data points. Default FALSE.
@@ -46,17 +50,21 @@ pick_colors <- function(groups, fixed = group_colors, backup = okabe_ito) {
 #'bar_plot(LV_area, y_label = 'Distance (µm)', nudge = 0.2)
 #'@export
 bar_plot <- function(data, y, y_label,
-                            x        = "Side",
-                            id       = "Animal",
-                            test     = NULL,
-                            y_max    = NULL,
-                            y_by     = NULL,
-                            nudge    = 0,
-                            x_labels = waiver(),
-                            colors   = c("#CC79A7", "#56B4E9"),
-                            lines    = FALSE,
-                            family   = "Arial",
-                            top_space = 0) {
+                            x            = "Side",
+                            id           = "Animal",
+                            test         = NULL,
+                            point_size   = 2.5,
+                            label_size   = 3.88,
+                            bracket_size = 0.3,
+                            tip_length   = 0.05,
+                            y_max        = NULL,
+                            y_by         = NULL,
+                            nudge        = 0,
+                            x_labels     = waiver(),
+                            colors       = c("#CC79A7", "#56B4E9"),
+                            lines        = FALSE,
+                            family       = "Arial",
+                            top_space    = 0) {
 
   p <- ggplot(data, aes(x = .data[[x]], y = .data[[y]])) +
     stat_summary(aes(fill = .data[[x]]), fun = mean, geom = "col",
@@ -67,7 +75,7 @@ bar_plot <- function(data, y, y_label,
                  geom = "errorbar", width = 0.2) +
     (if (lines) geom_line(aes(group = .data[[id]]), color = "grey40")
      else NULL) +
-    geom_point(size = 2.5,
+    geom_point(size = point_size,
                position = if (lines) 'identity'
                else position_jitter(width = 0.08,
                                     height = 0,
@@ -90,9 +98,11 @@ bar_plot <- function(data, y, y_label,
 
   if (!is.null(test)) {
     p <- p + stat_pvalue_manual(test, label = "p = {p_label}",
-                                tip.length = 0.05,
+                                tip.length = tip_length,
+                                bracket.size = bracket_size,
                                 bracket.nudge.y = nudge,
                                 family = family,
+                                size = label_size,
                                 label.size = 11 / .pt)
   }
 
