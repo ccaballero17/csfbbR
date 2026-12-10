@@ -6,7 +6,7 @@
 #' @param base_size Base font size. Default 14.
 #' @param base_family Font family. Default 'Arial'.
 #' @export
-theme_claire <- function(base_size = 14, base_family = 'Arial') {
+theme_claire <- function(base_size = 8, base_family = 'Arial') {
   theme_classic(base_size = base_size, base_family = base_family) +
     theme(
       axis.title.y = element_text(margin = margin(r = 10)),

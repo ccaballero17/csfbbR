@@ -4,7 +4,7 @@
 \alias{theme_claire}
 \title{Claire's ggplot theme}
 \usage{
-theme_claire(base_size = 14, base_family = "Arial")
+theme_claire(base_size = 8, base_family = "Arial")
 }
 \arguments{
 \item{base_size}{Base font size. Default 14.}
